@@ -16,7 +16,7 @@ func main() {
 	cfg := config.LoadConfig()
 
 	// Initialize database connection
-	db, err := models.ConnectDB(cfg)
+	db, err := models.ConnectDB(cfg.DBHost, cfg.DBPort, cfg.DBUser, cfg.DBPassword, cfg.DBName)
 	if err != nil {
 		log.Fatal("Failed to connect to database:", err)
 	}

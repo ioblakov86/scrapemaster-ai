@@ -44,3 +44,6 @@ logs/
 bin/
 dist/
 target/
+
+# Saved sessions
+*.session
