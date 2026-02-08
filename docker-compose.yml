@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: password
     ports:
-      - "5433:5432"  # Changed from 5432 to 5433 to avoid conflicts
+      - "5432:5432"  # Open PostgreSQL port for external access
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -46,7 +46,23 @@ services:
       - TELEGRAM_API_ID=${TELEGRAM_API_ID}
       - TELEGRAM_API_HASH=${TELEGRAM_API_HASH}
       - TELEGRAM_PHONE_NUMBER=${TELEGRAM_PHONE_NUMBER}
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    networks:
+      - scrapemaster_network
+
+  agent:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: scrapemaster_agent
+    command: run_agent.py
+    depends_on:
+      - backend
+    environment:
+      - BACKEND_URL=${BACKEND_URL}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_API_ID=${TELEGRAM_API_ID}
+      - TELEGRAM_API_HASH=${TELEGRAM_API_HASH}
+      - TELEGRAM_PHONE_NUMBER=${TELEGRAM_PHONE_NUMBER}
     networks:
       - scrapemaster_network
 

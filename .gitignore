@@ -47,3 +47,6 @@ target/
 
 # Saved sessions
 *.session
+
+# QWEN files
+.qwen

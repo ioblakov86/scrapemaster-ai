@@ -13,13 +13,13 @@ import (
 func GetAnnouncements(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var announcements []models.Announcement
-		page, _ := strconv.Atoi(c.Query("page"))
-		limit, _ := strconv.Atoi(c.Query("limit"))
-
-		if page == 0 {
+		page, err := strconv.Atoi(c.Query("page"))
+		if err != nil || page < 1 {
 			page = 1
 		}
-		if limit == 0 {
+
+		limit, err := strconv.Atoi(c.Query("limit"))
+		if err != nil || limit < 1 || limit > 100 {
 			limit = 10
 		}
 
@@ -37,7 +37,11 @@ func GetAnnouncements(db *gorm.DB) gin.HandlerFunc {
 
 func GetAnnouncementByID(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid announcement ID"})
+			return
+		}
 
 		var announcement models.Announcement
 		result := db.First(&announcement, id)
@@ -74,7 +78,11 @@ func CreateAnnouncement(db *gorm.DB) gin.HandlerFunc {
 
 func UpdateAnnouncement(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid announcement ID"})
+			return
+		}
 
 		var announcement models.Announcement
 		result := db.First(&announcement, id)
@@ -100,7 +108,11 @@ func UpdateAnnouncement(db *gorm.DB) gin.HandlerFunc {
 
 func DeleteAnnouncement(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid announcement ID"})
+			return
+		}
 
 		var announcement models.Announcement
 		result := db.First(&announcement, id)
@@ -120,21 +132,13 @@ func DeleteAnnouncement(db *gorm.DB) gin.HandlerFunc {
 
 func SearchAnnouncements(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		category := c.Query("category")
-		priceMin := c.Query("price_min")
-		priceMax := c.Query("price_max")
+		searchTerm := c.Query("search")
 
 		var announcements []models.Announcement
 		query := db.Model(&models.Announcement{})
 
-		if category != "" {
-			query = query.Where("category LIKE ?", "%"+category+"%")
-		}
-		if priceMin != "" {
-			query = query.Where("price >= ?", priceMin)
-		}
-		if priceMax != "" {
-			query = query.Where("price <= ?", priceMax)
+		if searchTerm != "" {
+			query = query.Where("raw_text LIKE ?", "%"+searchTerm+"%")
 		}
 
 		result := query.Find(&announcements)

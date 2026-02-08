@@ -3,12 +3,9 @@ import logging
 from datetime import datetime, timedelta
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
-from telethon.tl.types import PeerChannel
 import os
 from dotenv import load_dotenv
 import aiohttp
-import json
-from ai.processor import process_announcement
 
 # Load environment variables
 load_dotenv()
@@ -67,7 +64,7 @@ class TelegramScraper:
             channel_entity = await self.client.get_entity(channel_username)
             posts = await self.client.get_messages(
                 channel_entity,
-                limit=limit,
+                limit=100,  # Increased limit to get more messages
                 reverse=True,
                 offset_date=since_date
             )
@@ -91,18 +88,12 @@ class TelegramScraper:
             return []
 
     async def process_and_save_message(self, message_data):
-        """Process a message with AI and save to backend"""
+        """Save a message to backend without any processing"""
         try:
-            # Process the raw text with AI to extract structured data
-            ai_result = await process_announcement(message_data['text'])
-
-            # Prepare announcement data for saving
+            # Prepare announcement data for saving - just store raw text
             announcement_data = {
                 'source': message_data['source'],
                 'raw_text': message_data['text'],
-                'category': ai_result.get('product', 'Unknown'),
-                'price': ai_result.get('price', 'N/A'),
-                'contacts': ai_result.get('contacts', 'N/A'),
                 'timestamp': int(datetime.now().timestamp())
             }
 
@@ -110,13 +101,13 @@ class TelegramScraper:
             async with aiohttp.ClientSession() as session:
                 async with session.post(f"{self.backend_url}/announcements", json=announcement_data) as response:
                     if response.status == 201:
-                        logger.info(f"Saved announcement from {message_data['source']} to database")
+                        logger.info(f"Saved raw announcement from {message_data['source']} to database")
                         return True
                     else:
                         logger.error(f"Failed to save announcement: {response.status}")
                         return False
         except Exception as e:
-            logger.error(f"Error processing and saving message: {e}")
+            logger.error(f"Error saving message: {e}")
             return False
 
     async def get_tracked_channels_from_backend(self):

@@ -16,7 +16,7 @@ The project is divided into two microservices:
 - Storage: Saving announcements to table: id, source, raw_text, category, price, contacts, timestamp
 
 ### Data Analysis (AI + Python)
-- Bot sends "raw" ad text to AI (e.g., GPT-4o-mini)
+- Bot sends "raw" ad text to AI (GPT-4o-mini via OpenRouter API)
 - Prompt: "Extract from the text: 1. Product, 2. Price, 3. Type (Buy/Sell). Return strictly JSON"
 - Structured data returned to Go backend for recording
 

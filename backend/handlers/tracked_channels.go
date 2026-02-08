@@ -16,13 +16,13 @@ import (
 func GetTrackedChannels(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var channels []models.TrackedChannel
-		page, _ := strconv.Atoi(c.Query("page"))
-		limit, _ := strconv.Atoi(c.Query("limit"))
-
-		if page == 0 {
+		page, err := strconv.Atoi(c.Query("page"))
+		if err != nil || page < 1 {
 			page = 1
 		}
-		if limit == 0 {
+
+		limit, err := strconv.Atoi(c.Query("limit"))
+		if err != nil || limit < 1 || limit > 100 {
 			limit = 10
 		}
 
@@ -41,7 +41,11 @@ func GetTrackedChannels(db *gorm.DB) gin.HandlerFunc {
 // GetTrackedChannelByID retrieves a specific tracked channel by ID
 func GetTrackedChannelByID(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid channel ID"})
+			return
+		}
 
 		var channel models.TrackedChannel
 		result := db.First(&channel, id)
@@ -97,7 +101,11 @@ func CreateTrackedChannel(db *gorm.DB) gin.HandlerFunc {
 // UpdateTrackedChannel updates an existing tracked channel
 func UpdateTrackedChannel(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid channel ID"})
+			return
+		}
 
 		var channel models.TrackedChannel
 		result := db.First(&channel, id)
@@ -120,14 +128,14 @@ func UpdateTrackedChannel(db *gorm.DB) gin.HandlerFunc {
 		if updateData.ScrapingPeriod != 0 {
 			channel.ScrapingPeriod = updateData.ScrapingPeriod
 		}
-		if updateData.IsActive {
-			channel.IsActive = updateData.IsActive
-		} else if updateData.IsActive == false && updateData.ScrapingPeriod == 0 {
-			// Only update IsActive if it's explicitly set to false
-			channel.IsActive = updateData.IsActive
+		channel.IsActive = updateData.IsActive
+
+		result = db.Save(&channel)
+		if result.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update tracked channel"})
+			return
 		}
 
-		db.Save(&channel)
 		c.JSON(http.StatusOK, channel)
 	}
 }
@@ -135,7 +143,11 @@ func UpdateTrackedChannel(db *gorm.DB) gin.HandlerFunc {
 // DeleteTrackedChannel removes a channel from tracking
 func DeleteTrackedChannel(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid channel ID"})
+			return
+		}
 
 		var channel models.TrackedChannel
 		result := db.First(&channel, id)
@@ -148,7 +160,12 @@ func DeleteTrackedChannel(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		db.Delete(&channel)
+		result = db.Delete(&channel)
+		if result.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete tracked channel"})
+			return
+		}
+
 		c.JSON(http.StatusOK, gin.H{"message": "Tracked channel deleted successfully"})
 	}
 }
@@ -177,7 +194,11 @@ func GetTrackedChannelByUsername(db *gorm.DB) gin.HandlerFunc {
 // UpdateLastScraped updates the last scraped timestamp for a channel
 func UpdateLastScraped(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid channel ID"})
+			return
+		}
 
 		var channel models.TrackedChannel
 		result := db.First(&channel, id)
@@ -191,7 +212,11 @@ func UpdateLastScraped(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		channel.LastScrapedAt = time.Now().Unix()
-		db.Save(&channel)
+		result = db.Save(&channel)
+		if result.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update last scraped time"})
+			return
+		}
 
 		c.JSON(http.StatusOK, channel)
 	}

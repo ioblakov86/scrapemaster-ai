@@ -13,14 +13,15 @@ COPY requirements.txt .
 # Install any dependencies specified in requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the session file into the container
-COPY session_name.session ./
-
 # Copy the rest of the application code into the container
 COPY . .
+
+# Create a default session file if it doesn't exist (to prevent errors)
+RUN touch session_name.session || true
 
 # Make port 8000 available to the world outside this container
 EXPOSE 8000
 
-# Run bot.py when the container launches
-CMD ["python", "bot/bot.py"]
+# Define default command
+ENTRYPOINT ["python"]
+CMD ["bot/bot.py"]

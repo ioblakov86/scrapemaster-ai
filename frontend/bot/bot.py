@@ -7,8 +7,8 @@ from dotenv import load_dotenv
 import aiohttp
 import json
 import sys
-import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/../')
+
 
 # Load environment variables
 load_dotenv()
@@ -21,7 +21,7 @@ bot = Bot(token=os.getenv('TELEGRAM_BOT_TOKEN'))
 dp = Dispatcher()
 
 # Base URL for backend API
-BACKEND_URL = os.getenv('BACKEND_URL', 'http://localhost:8080/api/v1')
+BACKEND_URL = os.getenv('BACKEND_URL', 'http://backend:8080/api/v1')
 
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message):
@@ -58,29 +58,39 @@ async def cmd_help(message: types.Message):
     )
     await message.answer(help_text)
 
+async def get_announcements_from_backend(endpoint: str, params: dict = None) -> list:
+    """Helper function to get announcements from backend"""
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"{BACKEND_URL}/{endpoint}"
+            async with session.get(url, params=params) as response:
+                if response.status == 200:
+                    return await response.json()
+                else:
+                    logging.error(f"Error retrieving data from {endpoint}: {response.status}")
+                    return []
+    except Exception as e:
+        logging.error(f"Error in get_announcements_from_backend: {e}")
+        return []
+
 @dp.message(Command("recent"))
 async def cmd_recent(message: types.Message):
     """Get recent announcements"""
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(f"{BACKEND_URL}/announcements?limit=5") as response:
-                if response.status == 200:
-                    announcements = await response.json()
+    announcements = await get_announcements_from_backend("announcements", {"limit": "5"})
 
-                    if announcements:
-                        response_text = "Recent announcements:\n\n"
-                        for ann in announcements:
-                            response_text += f"• {ann.get('category', 'N/A')} - {ann.get('price', 'N/A')}\n"
-                            response_text += f"  Source: {ann.get('source', 'N/A')}\n\n"
-                    else:
-                        response_text = "No recent announcements found."
+    if announcements:
+        response_text = "Recent announcements:\n\n"
+        for ann in announcements:
+            # Show partial raw text (first 100 characters) instead of category and price
+            raw_text_preview = ann.get('raw_text', '')[:100]
+            if len(ann.get('raw_text', '')) > 100:
+                raw_text_preview += "..."
+            response_text += f"• {raw_text_preview}\n"
+            response_text += f"  Source: {ann.get('source', 'N/A')}\n\n"
+    else:
+        response_text = "No recent announcements found."
 
-                    await message.answer(response_text)
-                else:
-                    await message.answer("Error retrieving announcements.")
-    except Exception as e:
-        logging.error(f"Error in cmd_recent: {e}")
-        await message.answer("An error occurred while retrieving announcements.")
+    await message.answer(response_text)
 
 @dp.message(Command("search"))
 async def cmd_search(message: types.Message):
@@ -270,40 +280,7 @@ async def cmd_scrape(message: types.Message):
         logging.error(f"Error in cmd_scrape: {e}")
         await message.answer("An error occurred while starting manual scraping.")
 
-async def process_with_ai(text):
-    """Send text to AI for processing and return structured data"""
-    import openai
-
-    client = openai.AsyncOpenAI(api_key=os.getenv('OPENAI_API_KEY'))
-
-    prompt = f"Extract from the text: 1. Product, 2. Price, 3. Type (Buy/Sell). Return strictly JSON. Text: {text}"
-
-    try:
-        response = await client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.1,
-            max_tokens=500
-        )
-
-        # Parse the AI response
-        ai_response = response.choices[0].message.content
-
-        # Attempt to extract JSON from the response
-        start_idx = ai_response.find('{')
-        end_idx = ai_response.rfind('}') + 1
-
-        if start_idx != -1 and end_idx != 0:
-            json_str = ai_response[start_idx:end_idx]
-            data = json.loads(json_str)
-            return data
-        else:
-            # If no JSON found, return the raw response
-            return {"raw_response": ai_response}
-
-    except Exception as e:
-        logging.error(f"Error processing with AI: {e}")
-        return {"error": str(e)}
+# Removed duplicate AI processing function - using the one from ai.processor module
 
 async def start_scraper():
     """Start the scraping functionality"""
